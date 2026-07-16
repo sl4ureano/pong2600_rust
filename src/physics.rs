@@ -1,0 +1,148 @@
+// Física, colisões, placar, velocidade e efeitos de impacto.
+
+// Este módulo preserva exatamente o comportamento da ROM v11 original.
+
+use crate::{assembler::Assembler, tia};
+
+/// Emite as rotinas de física, colisões e placar.
+pub fn emit_physics(asm: &mut Assembler) {
+    // Atualiza posição e processa colisões.
+    asm.label("MoveBall");
+    asm.zp(0xA5, tia::BALLX);
+    asm.emit(&[0x18]);
+    asm.emit(&[0x65, 0x85]);
+    asm.zp(0x85, tia::BALLX);
+    asm.zp(0xA5, tia::BALLY);
+    asm.emit(&[0x18]);
+    asm.emit(&[0x65, 0x86]);
+    asm.zp(0x85, tia::BALLY);
+    asm.imm(0xC9, 0x03);
+    asm.branch(0xB0, "CheckBottom");
+    asm.imm(0xA9, 0x01);
+    asm.zp(0x85, tia::BALLDY);
+    asm.abs_label(0x20, "Ping");
+    asm.label("CheckBottom");
+    asm.zp(0xA5, tia::BALLY);
+    asm.imm(0xC9, 0xAA);
+    asm.branch(0x90, "CheckDirection");
+    asm.imm(0xA9, 0xFF);
+    asm.zp(0x85, tia::BALLDY);
+    asm.abs_label(0x20, "Ping");
+    asm.label("CheckDirection");
+    asm.zp(0xA5, tia::BALLDX);
+    asm.branch(0x30, "MovingLeft");
+    asm.zp(0xA5, tia::BALLX);
+    asm.imm(0xC9, 0x8F);
+    asm.branch(0x90, "BallDone");
+    asm.imm(0xC9, 0x9F);
+    asm.branch(0xB0, "PointLeft");
+    asm.zp(0xA5, tia::BALLY);
+    asm.emit(&[0x18]);
+    asm.imm(0x69, 0x02);
+    asm.emit(&[0xC5, 0x82]);
+    asm.branch(0x90, "BallDone");
+    asm.zp(0xA5, tia::P1Y);
+    asm.emit(&[0x18]);
+    asm.imm(0x69, 0x10);
+    asm.emit(&[0xC5, 0x84]);
+    asm.branch(0x90, "BallDone");
+    asm.imm(0xA9, 0xFF);
+    asm.zp(0x85, tia::BALLDX);
+    asm.imm(0xA9, 0x8E);
+    asm.zp(0x85, tia::BALLX);
+    asm.abs_label(0x20, "IncreaseSpeed");
+    asm.abs_label(0x20, "Ping");
+    asm.emit(&[0x60]);
+    asm.label("MovingLeft");
+    asm.zp(0xA5, tia::BALLX);
+    asm.imm(0xC9, 0x16);
+    asm.branch(0xB0, "BallDone");
+    asm.imm(0xC9, 0x02);
+    asm.branch(0x90, "PointRight");
+    asm.zp(0xA5, tia::BALLY);
+    asm.emit(&[0x18]);
+    asm.imm(0x69, 0x02);
+    asm.emit(&[0xC5, 0x81]);
+    asm.branch(0x90, "BallDone");
+    asm.zp(0xA5, tia::P0Y);
+    asm.emit(&[0x18]);
+    asm.imm(0x69, 0x10);
+    asm.emit(&[0xC5, 0x84]);
+    asm.branch(0x90, "BallDone");
+    asm.imm(0xA9, 0x01);
+    asm.zp(0x85, tia::BALLDX);
+    asm.imm(0xA9, 0x17);
+    asm.zp(0x85, tia::BALLX);
+    asm.abs_label(0x20, "IncreaseSpeed");
+    asm.abs_label(0x20, "Ping");
+    asm.label("BallDone");
+    asm.emit(&[0x60]);
+    asm.label("PointLeft");
+    asm.emit(&[0xE6, 0x89]);
+    asm.zp(0xA5, tia::SCORE0);
+    asm.imm(0xC9, 0x0A);
+    asm.branch(0x90, "LeftScoreOK");
+    asm.imm(0xA9, 0x00);
+    asm.zp(0x85, tia::SCORE0);
+    asm.label("LeftScoreOK");
+    asm.imm(0xA9, 0x01);
+    asm.zp(0x85, tia::BALLDX);
+    asm.abs_label(0x20, "ResetBall");
+    asm.emit(&[0x60]);
+    asm.label("PointRight");
+    asm.emit(&[0xE6, 0x8A]);
+    asm.zp(0xA5, tia::SCORE1);
+    asm.imm(0xC9, 0x0A);
+    asm.branch(0x90, "RightScoreOK");
+    asm.imm(0xA9, 0x00);
+    asm.zp(0x85, tia::SCORE1);
+    asm.label("RightScoreOK");
+    asm.imm(0xA9, 0xFF);
+    asm.zp(0x85, tia::BALLDX);
+    asm.abs_label(0x20, "ResetBall");
+    asm.emit(&[0x60]);
+    // Reposiciona a bola após um ponto.
+    asm.label("ResetBall");
+    asm.imm(0xA9, 0x50);
+    asm.zp(0x85, tia::BALLX);
+    asm.imm(0xA9, 0x56);
+    asm.zp(0x85, tia::BALLY);
+    asm.imm(0xA9, 0x01);
+    asm.zp(0x85, tia::BALLDY);
+    asm.imm(0xA9, 0x00);
+    asm.zp(0x85, tia::MUSICSTEP);
+    asm.zp(0x85, tia::MUSICTICK);
+    asm.zp(0x85, tia::SPEED);
+    asm.zp(0xA5, tia::COLUBK);
+    asm.imm(0x49, 0x42);
+    asm.zp(0x85, tia::COLUBK);
+    asm.imm(0xA9, 0x0C);
+    asm.zp(0x85, tia::SOUNDT);
+    asm.imm(0xA9, 0x08);
+    asm.zp(0x85, tia::AUDC0);
+    asm.imm(0xA9, 0x14);
+    asm.zp(0x85, tia::AUDF0);
+    asm.imm(0xA9, 0x08);
+    asm.zp(0x85, tia::AUDV0);
+    asm.emit(&[0x60]);
+    // Aumenta a velocidade até o nível máximo.
+    asm.label("IncreaseSpeed");
+    asm.zp(0xA5, tia::SPEED);
+    asm.imm(0xC9, 0x03);
+    asm.branch(0xB0, "SpeedMax");
+    asm.emit(&[0xE6, 0x97]);
+    asm.label("SpeedMax");
+    asm.emit(&[0x60]);
+    // Efeito curto de colisão.
+    asm.label("Ping");
+    asm.imm(0xA9, 0x04);
+    asm.zp(0x85, tia::SOUNDT);
+    asm.imm(0xA9, 0x04);
+    asm.zp(0x85, tia::AUDC0);
+    asm.imm(0xA9, 0x08);
+    asm.zp(0x85, tia::AUDF0);
+    asm.imm(0xA9, 0x06);
+    asm.zp(0x85, tia::AUDV0);
+    asm.emit(&[0x60]);
+
+}
